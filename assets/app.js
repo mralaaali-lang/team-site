@@ -63,6 +63,58 @@
     return (state.members || []).filter(function (m) { return m.id === id; })[0] || null;
   }
 
+  function taskById(id) {
+    return (state.tasks || []).filter(function (t) { return t.id === id; })[0] || null;
+  }
+
+  function fmtDate(value) {
+    try {
+      return new Date(value).toLocaleString('ar-EG', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' });
+    } catch (e) { return ''; }
+  }
+
+  function copyToClipboard(text) {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      return navigator.clipboard.writeText(text).catch(function () { legacyCopy(text); });
+    }
+    legacyCopy(text);
+    return Promise.resolve();
+  }
+
+  function legacyCopy(text) {
+    var area = document.createElement('textarea');
+    area.value = text;
+    area.setAttribute('readonly', '');
+    area.style.position = 'fixed';
+    area.style.opacity = '0';
+    document.body.appendChild(area);
+    area.select();
+    try { document.execCommand('copy'); } catch (e) {}
+    document.body.removeChild(area);
+  }
+
+  function taskText(task) {
+    if (!task) return '';
+    return task.note ? task.title + '\n' + task.note : task.title;
+  }
+
+  function replyBlock(task, member) {
+    if (!member || !member.external) return '';
+    var replies = task.replies || [];
+    var last = replies[replies.length - 1];
+    return '<div class="task-reply" data-mayar="1">' +
+      '<div class="reply-head">' +
+        '<button class="chip-btn" type="button" data-act="copy-task" data-id="' + esc(task.id) + '">نسخ</button>' +
+        (replies.length ? '<span class="reply-count">' + replies.length + ' رد</span>' : '') +
+      '</div>' +
+      '<div class="reply-row">' +
+        '<textarea rows="1" placeholder="رد ' + esc(member.name) + '…" data-reply-input="' + esc(task.id) + '"></textarea>' +
+        '<button class="chip-btn solid" type="button" data-act="save-reply" data-id="' + esc(task.id) + '">سجّل</button>' +
+      '</div>' +
+      (last ? '<div class="reply-last">آخر رد: ' + esc(last.text) + ' · ' + esc(fmtDate(last.at)) + '</div>' : '') +
+    '</div>';
+  }
+
   /* ---------------- api ---------------- */
 
   function request(method, body, withAuth) {
@@ -219,6 +271,7 @@
           '<div class="task-foot">' +
             (m ? '<span class="mini-avatar ' + colorFor(m, idx) + '">' + (m.kind === 'assistant' ? 'AI' : esc(initials(m.name))) + '</span>' + esc(m.name) : '<span>بدون مسؤول</span>') +
           '</div>' +
+          replyBlock(t, m) +
         '</div>';
       }).join('');
       return '<div class="col" data-status="' + s.id + '">' +
@@ -320,6 +373,18 @@
     });
   }
 
+  function repliesHistory(task) {
+    if (!task) return '';
+    var replies = task.replies || [];
+    var owner = memberById(task.memberId);
+    if (!replies.length) return '';
+    var rows = replies.slice().reverse().map(function (r) {
+      return '<div class="row"><span>' + esc(r.text) + '</span><span class="status">' + esc(fmtDate(r.at)) + '</span></div>';
+    }).join('');
+    return '<div class="divider"></div><h4 style="font-size:13.5px;margin-bottom:8px">ردود ' + esc(owner ? owner.name : '') + ' (' + replies.length + ')</h4>' +
+      '<div class="task-list">' + rows + '</div>';
+  }
+
   function openTaskForm(task, presetMemberId) {
     var editing = !!task;
     var members = state.members || [];
@@ -343,6 +408,7 @@
           '<label class="field"><span>الحالة</span><select id="tStatus">' + statusOptions + '</select></label>' +
         '</div>' +
         '<label class="field"><span>ملاحظة</span><textarea id="tNote" maxlength="240" placeholder="تفاصيل مختصرة">' + esc(editing ? task.note : '') + '</textarea></label>' +
+        repliesHistory(editing ? task : null) +
         '<div class="modal-actions">' +
           '<button class="btn btn-primary" type="submit">' + (editing ? 'احفظ' : 'أضف المهمة') + '</button>' +
           (editing ? '<button class="btn btn-danger small" type="button" id="tDelete">حذف</button>' : '') +
@@ -415,6 +481,18 @@
       var id = actEl.getAttribute('data-id');
       if (act === 'edit') return openMemberForm(memberById(id));
       if (act === 'task-for') return openTaskForm(null, id);
+      if (act === 'copy-task') {
+        var ct = taskById(id);
+        copyToClipboard(taskText(ct)).then(function () { toast('نص المهمة اتنسخ'); });
+        return;
+      }
+      if (act === 'save-reply') {
+        var box = document.querySelector('[data-reply-input="' + id + '"]');
+        var text = box ? box.value.trim() : '';
+        if (!text) return toast('اكتب الرد الأول', true);
+        mutate('add-reply', { id: id, text: text }).then(function () { if (box) box.value = ''; }).catch(function () {});
+        return;
+      }
       if (act === 'rank') {
         mutate('set-rank', { id: id, rank: actEl.getAttribute('data-rank') })
           .then(function () { openProfile(id); }).catch(function () {});
@@ -428,6 +506,8 @@
         return;
       }
     }
+
+    if (e.target.closest('[data-mayar]')) return;
 
     var memberEl = e.target.closest('[data-member]');
     if (memberEl) return openProfile(memberEl.getAttribute('data-member'));
