@@ -45,5 +45,3 @@ POST /api/agent                 {"title":"...","status":"new","note":"..."}
 npm i -g vercel
 vercel dev
 ```
-
-<!-- deploy-check: Vercel Git auto-deploy verification -->
