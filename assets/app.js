@@ -243,7 +243,12 @@
       ? waiting.map(function (x) { return '<div class="dash-row">' + esc(x.title) + '</div>'; }).join('')
       : '<div class="dash-empty">' + (snap ? 'مفيش حاجة مستنية قرار' : 'لا توجد بيانات بعد') + '</div>';
 
-    var people = (snap && Array.isArray(snap.people)) ? snap.people.filter(function (p) { return p && p.name; }) : [];
+    var TEAM = ['علاء', 'instinct', 'ميار'];
+    var people = (snap && Array.isArray(snap.people)) ? snap.people.filter(function (p) {
+      if (!p || !p.name) return false;
+      var n = String(p.name).toLowerCase();
+      return TEAM.some(function (t) { return n.indexOf(t) !== -1; });
+    }) : [];
     var peopleHtml = people.map(function (p) {
       var doing = Array.isArray(p.doing) ? p.doing.filter(function (d) { return d && d.title; }) : [];
       if (!doing.length) return '';
