@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>فريق علاء — مقر التيم</title>
+<meta name="description" content="مقر فريق علاء: الأعضاء، الأدوار، وتوزيع المهام في مكان واحد.">
+<meta name="theme-color" content="#0A0A0C">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800;900&family=Almarai:wght@400;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/styles.css">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%230A0A0C'/%3E%3Ctext x='32' y='42' font-family='Arial' font-size='26' font-weight='bold' fill='%23D8B25E' text-anchor='middle'%3EAT%3C/text%3E%3C/svg%3E">
+</head>
+<body>
+<div class="bg-glow" aria-hidden="true"></div>
+
+<header class="site-header" id="siteHeader">
+  <div class="container header-inner">
+    <a class="brand" href="#top">
+      <span class="brand-mark">AT</span>
+      <span class="brand-text">
+        <strong>فريق علاء</strong>
+        <small>ALAA TEAM</small>
+      </span>
+    </a>
+    <nav class="nav" aria-label="التنقل">
+      <a href="#team">الفريق</a>
+      <a href="#tasks">المهام</a>
+      <a href="#about">عن الموقع</a>
+    </nav>
+    <div class="header-actions">
+      <button class="btn btn-ghost" id="adminBtn" type="button">دخول الإدارة</button>
+    </div>
+  </div>
+</header>
+
+<main id="top">
+  <section class="hero">
+    <div class="container hero-inner">
+      <span class="eyebrow">مقر التيم</span>
+      <h1>فريق واحد، وكل شغلة ليها صاحب</h1>
+      <p class="lead">كل عضو بكارت ودور واضح، وكل مهمة مكتوب عليها مين مسؤول عنها وهي واقفة فين. المكان اللي بنشتغل منه بدل ما الشغل يتوه بين المحادثات.</p>
+      <div class="hero-actions">
+        <a class="btn btn-primary" href="#team">شوف الفريق</a>
+        <button class="btn btn-soft" type="button" data-action="add-member">أضف عضو</button>
+      </div>
+      <div class="stats" id="stats" aria-live="polite"></div>
+    </div>
+  </section>
+
+  <section class="section" id="team">
+    <div class="container">
+      <div class="section-head">
+        <div>
+          <h2>الفريق</h2>
+          <p>دوس على أي عضو تفتح ملفه: دوره، قسمه، والمهام اللي عليه.</p>
+        </div>
+        <div class="section-tools">
+          <button class="btn btn-soft small" type="button" data-action="add-member">+ عضو جديد</button>
+        </div>
+      </div>
+      <div class="team-grid" id="teamGrid" aria-live="polite"></div>
+    </div>
+  </section>
+
+  <section class="section section-alt" id="tasks">
+    <div class="container">
+      <div class="section-head">
+        <div>
+          <h2>المهام</h2>
+          <p>كل مهمة ليها صاحب وحالة. الحالة بتتغيّر من هنا على طول.</p>
+        </div>
+        <div class="section-tools">
+          <button class="btn btn-soft small" type="button" data-action="add-task">+ مهمة جديدة</button>
+        </div>
+      </div>
+      <div class="board" id="board" aria-live="polite"></div>
+    </div>
+  </section>
+
+  <section class="section" id="about">
+    <div class="container about-grid">
+      <div>
+        <h2>عن الموقع</h2>
+        <p>ده مقر التيم: مكان واحد للأعضاء والأدوار والمهام. البيانات بتتحفظ على السيرفر، فتقدر تقفل الصفحة وتفتحها من أي جهاز وتلاقي كل حاجة زي ما هي.</p>
+        <p>التعديل محمي بكود إدارة. أول مرة تدخل، الموقع هيطلب منك تحدّده، وبعد كده أي حد عايز يضيف أو يعدّل لازم يكتبه.</p>
+      </div>
+      <ul class="about-list">
+        <li><span>01</span> كارت لكل عضو: اسم، دور، قسم، ومهام.</li>
+        <li><span>02</span> ترقية وتنزيل الأدوار: عضو، مدير.</li>
+        <li><span>03</span> مهام بحالات: جديد، شغال عليه، مستني، خلص.</li>
+        <li><span>04</span> حفظ حقيقي على السيرفر، مش على جهازك.</li>
+      </ul>
+    </div>
+  </section>
+</main>
+
+<footer class="site-footer">
+  <div class="container footer-inner">
+    <span>© <span id="year"></span> فريق علاء</span>
+    <span class="footer-note">مبني ومُدار بواسطة Instinct</span>
+  </div>
+</footer>
+
+<div class="modal-root" id="modalRoot" hidden>
+  <div class="modal-backdrop" data-close="1"></div>
+  <div class="modal-panel" role="dialog" aria-modal="true" id="modalPanel"></div>
+</div>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script src="assets/app.js"></script>
+</body>
+</html>
