@@ -238,9 +238,11 @@
       up.textContent = 'مفيش تحديث لسه';
     }
 
-    var waiting = (snap && Array.isArray(snap.waiting_on_alaa)) ? snap.waiting_on_alaa.filter(function (x) { return x && x.title; }) : [];
+    var waiting = (snap && Array.isArray(snap.waiting_on_alaa)) ? snap.waiting_on_alaa.map(function (x) {
+      return typeof x === 'string' ? x : ((x && x.title) || '');
+    }).filter(Boolean) : [];
     $('#dashWaiting').innerHTML = waiting.length
-      ? waiting.map(function (x) { return '<div class="dash-row">' + esc(x.title) + '</div>'; }).join('')
+      ? waiting.map(function (x) { return '<div class="dash-row">' + esc(x) + '</div>'; }).join('')
       : '<div class="dash-empty">' + (snap ? 'مفيش حاجة مستنية قرار' : 'لا توجد بيانات بعد') + '</div>';
 
     var TEAM = ['علاء', 'instinct', 'ميار'];
@@ -250,10 +252,11 @@
       return TEAM.some(function (t) { return n.indexOf(t) !== -1; });
     }) : [];
     var peopleHtml = people.map(function (p) {
-      var doing = Array.isArray(p.doing) ? p.doing.filter(function (d) { return d && d.title; }) : [];
+      var raw = Array.isArray(p.doing) ? p.doing : (Array.isArray(p.titles) ? p.titles : []);
+      var doing = raw.map(function (d) { return typeof d === 'string' ? d : ((d && d.title) || ''); }).filter(Boolean);
       if (!doing.length) return '';
       return '<div class="dash-person">' + esc(p.name) + ' <span class="chip">' + doing.length + ' شغال عليه</span></div>' +
-        '<div class="dash-tasks">' + doing.map(function (d) { return '<div class="dash-task">' + esc(d.title) + '</div>'; }).join('') + '</div>';
+        '<div class="dash-tasks">' + doing.map(function (d) { return '<div class="dash-task">' + esc(d) + '</div>'; }).join('') + '</div>';
     }).join('');
     $('#dashPeople').innerHTML = peopleHtml || '<div class="dash-empty">' + (snap ? 'مفيش حد شغال على حاجة دلوقتي' : 'لا توجد بيانات بعد') + '</div>';
   }
