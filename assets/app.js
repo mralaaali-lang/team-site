@@ -238,11 +238,16 @@
       up.textContent = 'مفيش تحديث لسه';
     }
 
-    var waiting = (snap && Array.isArray(snap.waiting_on_alaa)) ? snap.waiting_on_alaa.map(function (x) {
-      return typeof x === 'string' ? x : ((x && x.title) || '');
-    }).filter(Boolean) : [];
+    var detail = (snap && Array.isArray(snap.waiting_on_alaa_detail)) ? snap.waiting_on_alaa_detail : [];
+    var waiting = detail.length
+      ? detail.map(function (x) { return { t: (x && x.title) || '', w: (x && x.why) || '' }; }).filter(function (x) { return x.t; })
+      : ((snap && Array.isArray(snap.waiting_on_alaa)) ? snap.waiting_on_alaa.map(function (x) {
+          return { t: typeof x === 'string' ? x : ((x && x.title) || ''), w: '' };
+        }).filter(function (x) { return x.t; }) : []);
     $('#dashWaiting').innerHTML = waiting.length
-      ? waiting.map(function (x) { return '<div class="dash-row">' + esc(x) + '</div>'; }).join('')
+      ? waiting.map(function (x) {
+          return '<div class="dash-row">' + esc(x.t) + (x.w ? '<span class="dash-why">' + esc(x.w) + '</span>' : '') + '</div>';
+        }).join('')
       : '<div class="dash-empty">' + (snap ? 'مفيش حاجة مستنية قرار' : 'لا توجد بيانات بعد') + '</div>';
 
     var TEAM = ['علاء', 'instinct', 'ميار'];
