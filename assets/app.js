@@ -117,10 +117,10 @@
 
   /* ---------------- api ---------------- */
 
-  function request(method, body, withAuth) {
+  function requestPath(path, method, body, withAuth) {
     var headers = { 'Content-Type': 'application/json' };
     if (withAuth !== false && token) headers.Authorization = 'Bearer ' + token;
-    return fetch(API, {
+    return fetch(path, {
       method: method,
       headers: headers,
       cache: 'no-store',
@@ -137,6 +137,10 @@
     });
   }
 
+  function request(method, body, withAuth) {
+    return requestPath(API, method, body, withAuth);
+  }
+
   function applyPayload(data) {
     if (data && data.state) state = data.state;
     render();
@@ -146,6 +150,7 @@
     return request('GET').then(function (data) {
       applyPayload(data);
       unlockView();
+      loadDashboard();
     }).catch(function (err) {
       if (err.code === 'auth_required' || err.code === 'bad_pin') {
         clearToken();
@@ -193,6 +198,9 @@
     $('#teamGrid').innerHTML = '';
     $('#board').innerHTML = '';
     $('#stats').innerHTML = '';
+    if ($('#dashStats')) $('#dashStats').innerHTML = '';
+    if ($('#dashWaiting')) $('#dashWaiting').innerHTML = '';
+    if ($('#dashPeople')) $('#dashPeople').innerHTML = '';
     var input = $('#gatePin');
     if (input) { input.value = ''; setTimeout(function () { input.focus(); }, 80); }
   }
@@ -200,6 +208,49 @@
   function clearToken() {
     token = null;
     sessionStorage.removeItem(TOKEN_KEY);
+  }
+
+  /* ---------------- dashboard ---------------- */
+
+  function loadDashboard() {
+    return requestPath('/api/dashboard', 'GET').then(function (data) {
+      renderDashboard(data.snapshot);
+    }).catch(function (err) {
+      if (err.code === 'auth_required') { clearToken(); lockView(); return; }
+      renderDashboard(null);
+    });
+  }
+
+  function renderDashboard(snap) {
+    var counts = (snap && snap.counts && typeof snap.counts === 'object') ? snap.counts : null;
+    var cols = [['new', 'جديد'], ['doing', 'شغال عليه'], ['waiting', 'مستني'], ['done', 'خلص']];
+    $('#dashStats').innerHTML = cols.map(function (c) {
+      var v = counts && typeof counts[c[0]] === 'number' ? counts[c[0]] : null;
+      return '<div class="stat"><b>' + (v === null ? '—' : esc(v)) + '</b><span>' + c[1] + '</span></div>';
+    }).join('');
+
+    var up = $('#dashUpdated');
+    if (snap && snap.updated_at) {
+      var when = new Date(snap.updated_at);
+      var old = !isNaN(when.getTime()) && (Date.now() - when.getTime()) > 86400000;
+      up.innerHTML = esc(fmtDate(snap.updated_at)) + (old ? ' <span class="dash-stale">(قديم)</span>' : '');
+    } else {
+      up.textContent = 'مفيش تحديث لسه';
+    }
+
+    var waiting = (snap && Array.isArray(snap.waiting_on_alaa)) ? snap.waiting_on_alaa.filter(function (x) { return x && x.title; }) : [];
+    $('#dashWaiting').innerHTML = waiting.length
+      ? waiting.map(function (x) { return '<div class="dash-row">' + esc(x.title) + '</div>'; }).join('')
+      : '<div class="dash-empty">' + (snap ? 'مفيش حاجة مستنية قرار' : 'لا توجد بيانات بعد') + '</div>';
+
+    var people = (snap && Array.isArray(snap.people)) ? snap.people.filter(function (p) { return p && p.name; }) : [];
+    var peopleHtml = people.map(function (p) {
+      var doing = Array.isArray(p.doing) ? p.doing.filter(function (d) { return d && d.title; }) : [];
+      if (!doing.length) return '';
+      return '<div class="dash-person">' + esc(p.name) + ' <span class="chip">' + doing.length + ' شغال عليه</span></div>' +
+        '<div class="dash-tasks">' + doing.map(function (d) { return '<div class="dash-task">' + esc(d.title) + '</div>'; }).join('') + '</div>';
+    }).join('');
+    $('#dashPeople').innerHTML = peopleHtml || '<div class="dash-empty">' + (snap ? 'مفيش حد شغال على حاجة دلوقتي' : 'لا توجد بيانات بعد') + '</div>';
   }
 
   /* ---------------- render ---------------- */
@@ -539,6 +590,7 @@
         sessionStorage.setItem(TOKEN_KEY, token);
         applyPayload(data);
         unlockView();
+        loadDashboard();
         toast('أهلاً بيك');
       })
       .catch(function (err) {
@@ -549,6 +601,11 @@
         toast('مش عارف أدخلك', true);
       })
       .finally(function () { btn.disabled = false; });
+  });
+
+  $('#dashRefresh').addEventListener('click', function () {
+    toast('بيحدّث…');
+    loadDashboard().then(function () { toast('اتحدّث'); });
   });
 
   $('#pinBtn').addEventListener('click', openChangePin);
