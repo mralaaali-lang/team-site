@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
 <title>فريق علاء — مقر التيم</title>
 <meta name="description" content="مقر فريق علاء: الأعضاء، الأدوار، وتوزيع المهام في مكان واحد.">
 <meta name="theme-color" content="#0A0A0C">
@@ -12,8 +13,24 @@
 <link rel="stylesheet" href="assets/styles.css">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%230A0A0C'/%3E%3Ctext x='32' y='42' font-family='Arial' font-size='26' font-weight='bold' fill='%23D8B25E' text-anchor='middle'%3EAT%3C/text%3E%3C/svg%3E">
 </head>
-<body>
+<body class="locked">
 <div class="bg-glow" aria-hidden="true"></div>
+
+<section class="gate" id="gate">
+  <div class="gate-card">
+    <div class="brand-mark big">AT</div>
+    <h1>فريق علاء</h1>
+    <p>الموقع خاص بالفريق. اكتب كود الإدارة للدخول.</p>
+    <form id="gateForm" autocomplete="off">
+      <label class="field">
+        <span>كود الإدارة</span>
+        <input type="password" inputmode="numeric" id="gatePin" autocomplete="current-password" required>
+      </label>
+      <button class="btn btn-primary" type="submit" id="gateBtn">دخول</button>
+    </form>
+    <p class="gate-note" id="gateNote">الدخول محمي بكود الإدارة، والبيانات مش ظاهرة لأي حد من غير كود.</p>
+  </div>
+</section>
 
 <header class="site-header" id="siteHeader">
   <div class="container header-inner">
@@ -30,7 +47,8 @@
       <a href="#about">عن الموقع</a>
     </nav>
     <div class="header-actions">
-      <button class="btn btn-ghost" id="adminBtn" type="button">دخول الإدارة</button>
+      <button class="btn btn-ghost" id="pinBtn" type="button">تغيير الكود</button>
+      <button class="btn btn-ghost" id="logoutBtn" type="button">خروج</button>
     </div>
   </div>
 </header>
@@ -39,7 +57,7 @@
   <section class="hero">
     <div class="container hero-inner">
       <span class="eyebrow">مقر التيم</span>
-      <h1>فريق واحد، وكل شغلة ليها صاحب</h1>
+      <h1>فريق واحد،<br>وكل شغلة ليها صاحب</h1>
       <p class="lead">كل عضو بكارت ودور واضح، وكل مهمة مكتوب عليها مين مسؤول عنها وهي واقفة فين. المكان اللي بنشتغل منه بدل ما الشغل يتوه بين المحادثات.</p>
       <div class="hero-actions">
         <a class="btn btn-primary" href="#team">شوف الفريق</a>
@@ -83,14 +101,14 @@
     <div class="container about-grid">
       <div>
         <h2>عن الموقع</h2>
-        <p>ده مقر التيم: مكان واحد للأعضاء والأدوار والمهام. البيانات بتتحفظ على السيرفر، فتقدر تقفل الصفحة وتفتحها من أي جهاز وتلاقي كل حاجة زي ما هي.</p>
-        <p>التعديل محمي بكود إدارة. أول مرة تدخل، الموقع هيطلب منك تحدّده، وبعد كده أي حد عايز يضيف أو يعدّل لازم يكتبه.</p>
+        <p>ده مقر التيم: مكان واحد للأعضاء والأدوار والمهام. البيانات محفوظة على السيرفر ومحمية بكود الإدارة، فمفيش حد يقدر يقراها أو يعدّلها من غير الكود.</p>
+        <p>الأرشيف الكامل لكل تعديل محفوظ في نسخة مستقلة عن كود الموقع، والكود نفسه مفيهوش أي بيانات ولا مفاتيح.</p>
       </div>
       <ul class="about-list">
         <li><span>01</span> كارت لكل عضو: اسم، دور، قسم، ومهام.</li>
         <li><span>02</span> ترقية وتنزيل الأدوار: عضو، مدير.</li>
         <li><span>03</span> مهام بحالات: جديد، شغال عليه، مستني، خلص.</li>
-        <li><span>04</span> حفظ حقيقي على السيرفر، مش على جهازك.</li>
+        <li><span>04</span> قراءة وكتابة محمية على السيرفر، مش في المتصفح.</li>
       </ul>
     </div>
   </section>
