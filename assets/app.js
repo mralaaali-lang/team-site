@@ -2,11 +2,9 @@
   'use strict';
 
   var API = '/api/state';
-  var STORE_KEY = 'alaa-team-pin';
+  var TOKEN_KEY = 'alaaTeamToken';
+  var token = null;
   var state = null;
-  var hasPin = false;
-  var pin = null;
-  var unlocked = false;
   var busy = false;
 
   var STATUSES = [
@@ -18,7 +16,6 @@
   var PALETTE = ['blue', 'green', 'rose', 'violet', 'gray', 'gold'];
 
   var $ = function (sel, root) { return (root || document).querySelector(sel); };
-  var $$ = function (sel, root) { return Array.prototype.slice.call((root || document).querySelectorAll(sel)); };
 
   function esc(value) {
     return String(value == null ? '' : value)
@@ -38,7 +35,7 @@
     var parts = String(name || '').trim().split(/\s+/).filter(Boolean);
     if (!parts.length) return '؟';
     if (parts.length === 1) return parts[0].slice(0, 2);
-    return (parts[0][0] + parts[1][0]);
+    return parts[0][0] + parts[1][0];
   }
 
   function colorFor(member, index) {
@@ -68,10 +65,9 @@
 
   /* ---------------- api ---------------- */
 
-  function request(method, body, extraHeaders) {
+  function request(method, body, withAuth) {
     var headers = { 'Content-Type': 'application/json' };
-    if (pin) headers['x-team-pin'] = pin;
-    if (extraHeaders) for (var k in extraHeaders) headers[k] = extraHeaders[k];
+    if (withAuth !== false && token) headers.Authorization = 'Bearer ' + token;
     return fetch(API, {
       method: method,
       headers: headers,
@@ -91,15 +87,21 @@
 
   function applyPayload(data) {
     if (data && data.state) state = data.state;
-    if (data && typeof data.hasPin === 'boolean') hasPin = data.hasPin;
     render();
   }
 
-  function load() {
-    return request('GET').then(applyPayload).catch(function (err) {
-      $('#teamGrid').innerHTML = '<div class="empty">تعذّر تحميل البيانات (' + esc(err.message) + ').</div>';
-      $('#board').innerHTML = '';
-      toast('تعذّر تحميل البيانات', true);
+  function loadState() {
+    return request('GET').then(function (data) {
+      applyPayload(data);
+      unlockView();
+    }).catch(function (err) {
+      if (err.code === 'auth_required' || err.code === 'bad_pin') {
+        clearToken();
+        lockView();
+      } else {
+        toast('تعذّر تحميل البيانات: ' + err.message, true);
+        lockView();
+      }
     });
   }
 
@@ -114,19 +116,38 @@
         return data;
       })
       .catch(function (err) {
-        if (err.code === 'bad_pin' || err.code === 'pin_required') {
-          unlocked = false;
-          pin = null;
-          localStorage.removeItem(STORE_KEY);
-          updateAdminUI();
-          toast('كود الإدارة مش مظبوط', true);
-          openUnlock();
+        if (err.code === 'auth_required') {
+          clearToken();
+          lockView();
+          toast('الجلسة خلصت، ادخل تاني', true);
         } else {
           toast('ماحصلش حفظ: ' + err.message, true);
         }
         throw err;
       })
       .finally(function () { busy = false; });
+  }
+
+  /* ---------------- view state ---------------- */
+
+  function unlockView() {
+    document.body.classList.remove('locked');
+    $('#gate').setAttribute('hidden', 'hidden');
+  }
+
+  function lockView() {
+    document.body.classList.add('locked');
+    $('#gate').removeAttribute('hidden');
+    $('#teamGrid').innerHTML = '';
+    $('#board').innerHTML = '';
+    $('#stats').innerHTML = '';
+    var input = $('#gatePin');
+    if (input) { input.value = ''; setTimeout(function () { input.focus(); }, 80); }
+  }
+
+  function clearToken() {
+    token = null;
+    sessionStorage.removeItem(TOKEN_KEY);
   }
 
   /* ---------------- render ---------------- */
@@ -136,7 +157,6 @@
     renderStats();
     renderTeam();
     renderBoard();
-    updateAdminUI();
   }
 
   function renderStats() {
@@ -209,17 +229,6 @@
     }).join('');
   }
 
-  function updateAdminUI() {
-    var btn = $('#adminBtn');
-    if (unlocked) {
-      btn.textContent = 'وضع الإدارة — خروج';
-      btn.classList.add('is-on');
-    } else {
-      btn.textContent = 'دخول الإدارة';
-      btn.classList.remove('is-on');
-    }
-  }
-
   /* ---------------- modal ---------------- */
 
   function openModal(html) {
@@ -234,76 +243,7 @@
     document.body.style.overflow = '';
   }
 
-  function requireUnlock() {
-    if (unlocked) return true;
-    openUnlock();
-    return false;
-  }
-
-  /* ---------------- auth ---------------- */
-
-  function openUnlock() {
-    if (!hasPin) {
-      openModal(
-        '<div class="modal-head"><div><h3>اضبط كود الإدارة</h3>' +
-        '<p>أول مرة بس: اختار كود من ٤ أرقام أو أكتر. هو اللي هيحمي التعديل بعد كده.</p></div>' +
-        '<button class="modal-close" data-close="1">×</button></div>' +
-        '<form id="pinForm">' +
-          '<label class="field"><span>الكود الجديد</span><input type="password" inputmode="numeric" id="pin1" autocomplete="new-password" required minlength="4"></label>' +
-          '<label class="field"><span>تأكيد الكود</span><input type="password" inputmode="numeric" id="pin2" autocomplete="new-password" required minlength="4"></label>' +
-          '<p class="hint">خليه في دماغك — مفيش استرجاع من الموقع نفسه.</p>' +
-          '<div class="modal-actions"><button class="btn btn-primary" type="submit">احفظ الكود وافتح الإدارة</button>' +
-          '<button class="btn btn-soft" type="button" data-close="1">إلغاء</button></div>' +
-        '</form>'
-      );
-      $('#pinForm').addEventListener('submit', function (e) {
-        e.preventDefault();
-        var a = $('#pin1').value.trim();
-        var b = $('#pin2').value.trim();
-        if (a.length < 4) return toast('الكود قصير', true);
-        if (a !== b) return toast('الكودين مش زي بعض', true);
-        pin = a;
-        request('POST', { op: 'set-pin', payload: { pin: a } }).then(function (data) {
-          localStorage.setItem(STORE_KEY, a);
-          unlocked = true;
-          hasPin = true;
-          applyPayload(data);
-          closeModal();
-          toast('الإدارة اتفتحت');
-        }).catch(function (err) { toast('ماحصلش: ' + err.message, true); });
-      });
-      return;
-    }
-    openModal(
-      '<div class="modal-head"><div><h3>دخول الإدارة</h3>' +
-      '<p>اكتب كود الإدارة عشان تضيف أو تعدّل.</p></div>' +
-      '<button class="modal-close" data-close="1">×</button></div>' +
-      '<form id="unlockForm">' +
-        '<label class="field"><span>كود الإدارة</span><input type="password" inputmode="numeric" id="pinInput" autocomplete="current-password" required></label>' +
-        '<div class="modal-actions"><button class="btn btn-primary" type="submit">دخول</button>' +
-        '<button class="btn btn-soft" type="button" data-close="1">إلغاء</button></div>' +
-      '</form>'
-    );
-    setTimeout(function () { var f = $('#pinInput'); if (f) f.focus(); }, 60);
-    $('#unlockForm').addEventListener('submit', function (e) {
-      e.preventDefault();
-      var value = $('#pinInput').value.trim();
-      if (!value) return;
-      pin = value;
-      request('POST', { op: 'verify', payload: {} }).then(function () {
-        localStorage.setItem(STORE_KEY, value);
-        unlocked = true;
-        updateAdminUI();
-        closeModal();
-        toast('أهلاً — وضع الإدارة شغال');
-      }).catch(function () {
-        pin = null;
-        toast('كود غلط', true);
-      });
-    });
-  }
-
-  /* ---------------- member views ---------------- */
+  /* ---------------- member + task views ---------------- */
 
   function openProfile(id) {
     var m = memberById(id);
@@ -312,7 +252,7 @@
     var list = tasksOf(m.id);
     var isAi = m.kind === 'assistant';
     var rank = rankLabel(m.rank);
-    var canEdit = unlocked && m.rank !== 'owner';
+    var isOwner = m.rank === 'owner' || m.kind === 'owner';
     var tasksHtml = list.length ? list.map(function (t) {
       var s = statusInfo(t.status);
       return '<div class="row"><span>' + esc(t.title) + '</span><span class="status ' + s.id + '">' + s.label + '</span></div>';
@@ -334,21 +274,19 @@
       '<h4 style="font-size:14px;margin-bottom:8px">مهامه (' + list.length + ')</h4>' +
       '<div class="task-list">' + tasksHtml + '</div>' +
       '<div class="modal-actions">' +
-        (unlocked && m.rank !== 'owner' ? (m.rank === 'manager'
+        (isOwner ? '' : (m.rank === 'manager'
           ? '<button class="btn btn-soft small" data-act="rank" data-id="' + esc(m.id) + '" data-rank="member">تنزيل لعضو</button>'
-          : '<button class="btn btn-primary small" data-act="rank" data-id="' + esc(m.id) + '" data-rank="manager">ترقية لمدير</button>') : '') +
-        (canEdit ? '<button class="btn btn-soft small" data-act="edit" data-id="' + esc(m.id) + '">تعديل البيانات</button>' : '') +
-        (canEdit ? '<button class="btn btn-danger small" data-act="delete" data-id="' + esc(m.id) + '">حذف العضو</button>' : '') +
-        (unlocked ? '<button class="btn btn-soft small" data-act="task-for" data-id="' + esc(m.id) + '">مهمة جديدة له</button>' : '') +
+          : '<button class="btn btn-primary small" data-act="rank" data-id="' + esc(m.id) + '" data-rank="manager">ترقية لمدير</button>')) +
+        (isOwner ? '' : '<button class="btn btn-soft small" data-act="edit" data-id="' + esc(m.id) + '">تعديل البيانات</button>') +
+        (isOwner ? '' : '<button class="btn btn-danger small" data-act="delete" data-id="' + esc(m.id) + '">حذف العضو</button>') +
+        '<button class="btn btn-soft small" data-act="task-for" data-id="' + esc(m.id) + '">مهمة جديدة له</button>' +
         '<span class="spacer"></span>' +
         '<button class="btn btn-soft small" data-close="1">إغلاق</button>' +
-      '</div>' +
-      (unlocked ? '' : '<p class="hint">التعديل محتاج تدخل وضع الإدارة.</p>')
+      '</div>'
     );
   }
 
   function openMemberForm(member) {
-    if (!requireUnlock()) return;
     var editing = !!member;
     openModal(
       '<div class="modal-head"><div><h3>' + (editing ? 'تعديل عضو' : 'عضو جديد') + '</h3>' +
@@ -383,7 +321,6 @@
   }
 
   function openTaskForm(task, presetMemberId) {
-    if (!requireUnlock()) return;
     var editing = !!task;
     var members = state.members || [];
     var options = members.map(function (m) {
@@ -433,20 +370,30 @@
     });
   }
 
-  function openTaskView(id) {
-    var t = (state.tasks || []).filter(function (x) { return x.id === id; })[0];
-    if (!t) return;
-    if (unlocked) return openTaskForm(t);
-    var s = statusInfo(t.status);
-    var m = memberById(t.memberId);
+  function openChangePin() {
     openModal(
-      '<div class="modal-head"><div><h3>' + esc(t.title) + '</h3><p>' + esc(m ? m.name : 'بدون مسؤول') + '</p></div>' +
+      '<div class="modal-head"><div><h3>تغيير كود الإدارة</h3>' +
+      '<p>الكود القديم مطلوب، والجديد من ٤ خانات على الأقل.</p></div>' +
       '<button class="modal-close" data-close="1">×</button></div>' +
-      '<div class="pill-row"><span class="chip status ' + s.id + '">' + s.label + '</span></div>' +
-      (t.note ? '<p class="hint" style="margin-top:14px">' + esc(t.note) + '</p>' : '') +
-      '<div class="modal-actions"><button class="btn btn-soft small" data-close="1">إغلاق</button>' +
-      '<button class="btn btn-primary small" data-act="unlock">دخول الإدارة للتعديل</button></div>'
+      '<form id="pinForm">' +
+        '<label class="field"><span>الكود الحالي</span><input type="password" inputmode="numeric" id="pinOld" required></label>' +
+        '<label class="field"><span>الكود الجديد</span><input type="password" inputmode="numeric" id="pinNew" required minlength="4"></label>' +
+        '<label class="field"><span>تأكيد الجديد</span><input type="password" inputmode="numeric" id="pinNew2" required minlength="4"></label>' +
+        '<div class="modal-actions"><button class="btn btn-primary" type="submit">احفظ</button>' +
+        '<button class="btn btn-soft" type="button" data-close="1">إلغاء</button></div>' +
+      '</form>'
     );
+    $('#pinForm').addEventListener('submit', function (e) {
+      e.preventDefault();
+      var oldPin = $('#pinOld').value.trim();
+      var a = $('#pinNew').value.trim();
+      var b = $('#pinNew2').value.trim();
+      if (a.length < 4) return toast('الكود الجديد قصير', true);
+      if (a !== b) return toast('الكودين مش زي بعض', true);
+      request('POST', { op: 'set-pin', payload: { pin: a, current: oldPin } })
+        .then(function () { closeModal(); toast('الكود اتغيّر'); })
+        .catch(function (err) { toast(err.code === 'bad_pin' ? 'الكود الحالي غلط' : ('ماحصلش: ' + err.message), true); });
+    });
   }
 
   /* ---------------- events ---------------- */
@@ -466,12 +413,11 @@
     if (actEl) {
       var act = actEl.getAttribute('data-act');
       var id = actEl.getAttribute('data-id');
-      if (act === 'unlock') return openUnlock();
       if (act === 'edit') return openMemberForm(memberById(id));
       if (act === 'task-for') return openTaskForm(null, id);
       if (act === 'rank') {
-        var rank = actEl.getAttribute('data-rank');
-        mutate('set-rank', { id: id, rank: rank }).then(function () { openProfile(id); }).catch(function () {});
+        mutate('set-rank', { id: id, rank: actEl.getAttribute('data-rank') })
+          .then(function () { openProfile(id); }).catch(function () {});
         return;
       }
       if (act === 'delete') {
@@ -487,7 +433,10 @@
     if (memberEl) return openProfile(memberEl.getAttribute('data-member'));
 
     var taskEl = e.target.closest('[data-task]');
-    if (taskEl) return openTaskView(taskEl.getAttribute('data-task'));
+    if (taskEl) {
+      var t = (state.tasks || []).filter(function (x) { return x.id === taskEl.getAttribute('data-task'); })[0];
+      return openTaskForm(t, null);
+    }
   });
 
   document.addEventListener('keydown', function (e) {
@@ -498,16 +447,37 @@
     }
   });
 
-  $('#adminBtn').addEventListener('click', function () {
-    if (unlocked) {
-      unlocked = false;
-      pin = null;
-      localStorage.removeItem(STORE_KEY);
-      updateAdminUI();
-      toast('خرجت من وضع الإدارة');
-      return;
-    }
-    openUnlock();
+  $('#gateForm').addEventListener('submit', function (e) {
+    e.preventDefault();
+    var pin = $('#gatePin').value.trim();
+    if (!pin) return;
+    var btn = $('#gateBtn');
+    btn.disabled = true;
+    request('POST', { op: 'unlock', payload: { pin: pin } }, false)
+      .then(function (data) {
+        token = data.token;
+        sessionStorage.setItem(TOKEN_KEY, token);
+        applyPayload(data);
+        unlockView();
+        toast('أهلاً بيك');
+      })
+      .catch(function (err) {
+        var note = $('#gateNote');
+        if (err.code === 'too_many_attempts') note.textContent = 'محاولات كتير. استنى دقيقة وجرب تاني.';
+        else if (err.code === 'not_provisioned') note.textContent = 'الموقع لسه مااتظبطش من السيرفر.';
+        else note.textContent = 'الكود مش مظبوط. جرب تاني.';
+        toast('مش عارف أدخلك', true);
+      })
+      .finally(function () { btn.disabled = false; });
+  });
+
+  $('#pinBtn').addEventListener('click', openChangePin);
+
+  $('#logoutBtn').addEventListener('click', function () {
+    clearToken();
+    state = null;
+    lockView();
+    toast('خرجت');
   });
 
   window.addEventListener('scroll', function () {
@@ -518,17 +488,10 @@
 
   /* ---------------- boot ---------------- */
 
-  $('#teamGrid').innerHTML = '<div class="skeleton"></div><div class="skeleton"></div><div class="skeleton"></div>';
-  load().then(function () {
-    var saved = localStorage.getItem(STORE_KEY);
-    if (!saved) return;
-    pin = saved;
-    return request('POST', { op: 'verify', payload: {} }).then(function () {
-      unlocked = true;
-      updateAdminUI();
-    }).catch(function () {
-      pin = null;
-      localStorage.removeItem(STORE_KEY);
-    });
-  });
+  token = sessionStorage.getItem(TOKEN_KEY) || null;
+  if (token) {
+    loadState();
+  } else {
+    lockView();
+  }
 })();
