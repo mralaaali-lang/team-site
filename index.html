@@ -42,6 +42,7 @@
       </span>
     </a>
     <nav class="nav" aria-label="التنقل">
+      <a href="#dashboard">الداشبورد</a>
       <a href="#team">الفريق</a>
       <a href="#tasks">المهام</a>
       <a href="#about">عن الموقع</a>
@@ -64,6 +65,32 @@
         <button class="btn btn-soft" type="button" data-action="add-member">أضف عضو</button>
       </div>
       <div class="stats" id="stats" aria-live="polite"></div>
+    </div>
+  </section>
+
+
+  <section class="section" id="dashboard">
+    <div class="container">
+      <div class="section-head">
+        <div>
+          <h2>الداشبورد</h2>
+          <p>أرقام لوحة المكتب. آخر تحديث: <span id="dashUpdated">—</span></p>
+        </div>
+        <div class="section-tools">
+          <button class="btn btn-soft small" type="button" id="dashRefresh">تحديث</button>
+        </div>
+      </div>
+      <div class="stats" id="dashStats" aria-live="polite"></div>
+      <div class="dash-grid">
+        <div class="panel">
+          <h3>مستني قرار علاء</h3>
+          <div id="dashWaiting" aria-live="polite"></div>
+        </div>
+        <div class="panel">
+          <h3>مين شغال على إيه</h3>
+          <div id="dashPeople" aria-live="polite"></div>
+        </div>
+      </div>
     </div>
   </section>
 
