@@ -20,7 +20,8 @@
   --font-body:'Almarai','Cairo',system-ui,sans-serif;
 }
 *{box-sizing:border-box}
-html{scroll-behavior:smooth}
+html{scroll-behavior:smooth;scroll-padding-top:88px}
+.section{scroll-margin-top:88px}
 body{
   margin:0;background:var(--bg);color:var(--text);
   font-family:var(--font-body);font-size:16px;line-height:1.7;
