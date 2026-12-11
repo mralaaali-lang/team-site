@@ -1,0 +1,9 @@
+{
+  "name": "alaa-team-site",
+  "version": "1.0.0",
+  "private": true,
+  "description": "مقر فريق علاء — أعضاء وأدوار ومهام",
+  "scripts": {
+    "dev": "vercel dev"
+  }
+}
